@@ -99,7 +99,7 @@ def transform(raw: pd.DataFrame) ->pd.DataFrame:
             df[new] = df[new].fillna(df[old]) if new in df.columns  else df[old]
 
     #Kickoff timestamps. time is missing for older seasons -> date only"
-    date = pd.to_datetime(df["Date"], format="%d%m%Y")
+    date = pd.to_datetime(df["Date"], format="%d/%m/%Y")
     time = pd.to_timedelta(df["Time"].fillna("00:00") + ":00") if "Time" in df else pd.Timedelta(0)
     keep = [c for c in COLUMNS if c in df.columns]
     out = df[keep].rename(columns=COLUMNS)
@@ -168,7 +168,5 @@ def run(raw_path: Path = RAW_FILE, db_path: Path = DB_PATH) -> pd.DataFrame:
     return df
 
 if __name__ == "__main__":
-      raw = extract()
-      df = transform(raw)
-      print(df.shape)
-      print(df.head())
+    df = run()
+    print(df.shape)
