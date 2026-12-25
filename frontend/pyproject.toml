@@ -1,0 +1,20 @@
+[project]
+name = "frontend"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "mossadhagos", email = "155261758+mossadhagos@users.noreply.github.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "httpx>=0.29.0",
+    "streamlit>=1.68.0",
+]
+
+[project.scripts]
+frontend = "frontend:main"
+
+[build-system]
+requires = ["uv_build>=0.12.6,<0.13.0"]
+build-backend = "uv_build"
