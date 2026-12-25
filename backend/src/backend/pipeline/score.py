@@ -8,7 +8,6 @@ from backend.pipeline.features import upcoming_form
 from backend.pipeline.train import (
     MODEL_PATH,
     ODDS,
-    STATS_FORM,
     load_data,
     make_features,
 )
@@ -44,12 +43,12 @@ def score(df: pd.DataFrame, model=None) -> pd.DataFrame:
     model = model or load_model()
     X, _ = make_features(df)
     probs = pd.DataFrame(model.predict_proba(X), index=X.index, columns=model.classes_)
-    
+
     out = df.loc[X.index].copy()
     out["prob_home"] = probs["H"]
     out["prob_draw"] = probs["D"]
     out["prob_away"] = probs["A"]
-    out["prediction"] = probs.idxmax(axis=1)   # the most likely outcome
+    out["prediction"] = probs.idxmax(axis=1)  # the most likely outcome
     return out
 
 
@@ -58,10 +57,15 @@ def score_match(home_odds: float, draw_odds: float, away_odds: float) -> dict:
     if not all(1 < odds < float("inf") for odds in (home_odds, draw_odds, away_odds)):
         raise ValueError("Decimal odds must be higher than 1")
     df = pd.DataFrame([dict(zip(ODDS, [home_odds, draw_odds, away_odds]), result=None)])
-    row = score(df).iloc[0]
-    return {k: round(float(row[k]), 3) for k in ["prob_home", "prob_draw", "prob_away"]} | {
-        "prediction": row["prediction"]
-    }
+    model = load_model()
+    if list(model.feature_names_in_) != ODDS:
+        raise RuntimeError(
+            "logreg_v1 was trained with form columns; score_match only sends odds"
+        )
+    row = score(df, model).iloc[0]
+    return {
+        k: round(float(row[k]), 3) for k in ["prob_home", "prob_draw", "prob_away"]
+    } | {"prediction": row["prediction"]}
 
 
 def current_teams() -> dict[str, str]:
@@ -70,7 +74,9 @@ def current_teams() -> dict[str, str]:
     latest = df[df["season"] == df["season"].max()]
     home = latest[["home_team", "league"]].rename(columns={"home_team": "team"})
     away = latest[["away_team", "league"]].rename(columns={"away_team": "team"})
-    teams = pd.concat([home, away]).drop_duplicates("team").sort_values(["league", "team"])
+    teams = (
+        pd.concat([home, away]).drop_duplicates("team").sort_values(["league", "team"])
+    )
     return dict(zip(teams["team"], teams["league"]))
 
 
@@ -89,7 +95,9 @@ def score_teams(home_team: str, away_team: str) -> dict:
     df = load_matches()
     form = upcoming_form(df, home_team, away_team)
     model = load_model(STATS_MODEL_FILE)
-    probs = dict(zip(model.classes_, model.predict_proba(form[STATS_FORM])[0]))
+    probs = dict(
+        zip(model.classes_, model.predict_proba(form[model.feature_names_in_])[0])
+    )
     return {
         "prob_home": round(float(probs["H"]), 3),
         "prob_draw": round(float(probs["D"]), 3),
